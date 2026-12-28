@@ -1,4 +1,6 @@
+
 import os
+import uuid
 from datetime import datetime, timedelta, timezone
 
 import jwt
@@ -10,6 +12,7 @@ from sqlalchemy.orm import Session
 
 import models
 from database import get_db
+from repositories import tokens as token_repo
 from repositories import users as user_repo
 
 load_dotenv()
@@ -30,27 +33,39 @@ def verify_password(password: str, hashed: str) -> bool:
     return password_hash.verify(password, hashed)
 
 
-def create_access_token(user_id: int) -> str:
+def create_access_token(db: Session, user_id: int) -> str:
+    jti = str(uuid.uuid4())
     expire = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-    return jwt.encode({"sub": str(user_id), "exp": expire}, SECRET_KEY, algorithm=ALGORITHM)
+    token_repo.add(db, jti, user_id, expire.replace(tzinfo=None))
+    payload = {"sub": str(user_id), "jti": jti, "exp": expire}
+    return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
 
 
-def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
-    error = HTTPException(
+def unauthorized():
+    return HTTPException(
         status_code=401,
         detail="Invalid or expired token",
         headers={"WWW-Authenticate": "Bearer"},
     )
+
+
+def get_current_token(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM],
-                             options={"require": ["sub", "exp"]})
-        user_id = int(payload["sub"])
-    except (jwt.InvalidTokenError, ValueError):
-        raise error
+                             options={"require": ["sub", "exp", "jti"]})
+    except jwt.InvalidTokenError:
+        raise unauthorized()
 
-    user = user_repo.get_by_id(db, user_id)
+    row = token_repo.get_by_jti(db, payload["jti"])
+    if not row or row.is_revoked:
+        raise unauthorized()
+    return row
+
+
+def get_current_user(row: models.UserToken = Depends(get_current_token), db: Session = Depends(get_db)):
+    user = user_repo.get_by_id(db, row.user_id)
     if not user:
-        raise error
+        raise unauthorized()
     return user
 
 

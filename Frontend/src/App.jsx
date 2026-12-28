@@ -275,6 +275,15 @@ export default function App() {
     setError("");
   }
 
+  async function serverLogout() {
+    try {
+      await request("/auth/logout", { method: "POST" });
+    } catch {
+      // still log out in the browser if the server cannot be reached
+    }
+    logout();
+  }
+
   function login(newToken) {
     localStorage.setItem("token", newToken);
     setToken(newToken);
@@ -291,5 +300,5 @@ export default function App() {
 
   if (!token) return <AuthPage onLogin={login} />;
   if (!user) return <main><p>{error || "Loading..."}</p><button onClick={logout}>Back to login</button></main>;
-  return <Directory user={user} onLogout={logout} />;
+  return <Directory user={user} onLogout={serverLogout} />;
 }

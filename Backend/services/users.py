@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 import auth
 import models
 import schemas
+from repositories import tokens as token_repo
 from repositories import users as repo
 
 
@@ -26,4 +27,9 @@ def login(db: Session, email: str, password: str):
             detail="Wrong email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    return {"access_token": auth.create_access_token(user.id), "token_type": "bearer"}
+    return {"access_token": auth.create_access_token(db, user.id), "token_type": "bearer"}
+
+
+def logout(db: Session, token: models.UserToken):
+    token_repo.revoke(db, token)
+    return {"message": "Logged out"}

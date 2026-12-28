@@ -24,3 +24,7 @@ def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get
 @router.get("/me", response_model=schemas.UserOut)
 def me(user: models.User = Depends(auth.get_current_user)):
     return user
+
+@router.post("/logout")
+def logout(token: models.UserToken = Depends(auth.get_current_token), db: Session = Depends(get_db)):
+    return service.logout(db, token)
