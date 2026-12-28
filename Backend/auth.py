@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 import models
 from database import get_db
+from repositories import users as user_repo
 
 load_dotenv()
 
@@ -47,10 +48,11 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
     except (jwt.InvalidTokenError, ValueError):
         raise error
 
-    user = db.get(models.User, user_id)
+    user = user_repo.get_by_id(db, user_id)
     if not user:
         raise error
     return user
+
 
 def require_admin(user: models.User = Depends(get_current_user)):
     if user.role != "admin":
