@@ -1,14 +1,29 @@
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 import models
 
 
-def list_all(db: Session, department: str | None = None):
+def list_all(db: Session, department, search, sort_by, order, page, limit):
     query = db.query(models.Employee)
     if department:
         query = query.filter(models.Employee.department == department)
-    return query.all()
+    if search:
+        query = query.filter(or_(
+            models.Employee.name.icontains(search, autoescape=True),
+            models.Employee.email.icontains(search, autoescape=True),
+        ))
+    total = query.count()
+
+    column = getattr(models.Employee, sort_by)
+    column = column.desc() if order == "desc" else column.asc()
+    items = (
+        query.order_by(column, models.Employee.id)
+        .offset((page - 1) * limit)
+        .limit(limit)
+        .all()
+    )
+    return items, total
 
 
 def count_by_department(db: Session):

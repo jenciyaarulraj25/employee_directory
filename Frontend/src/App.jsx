@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const API = "http://127.0.0.1:8000";
 const DEPARTMENTS = ["HR", "IT", "Finance", "Sales"];
 const EMPTY = { name: "", email: "", department: "IT", joining_date: "" };
+const COLUMNS = [["name", "Name"], ["email", "Email"], ["department", "Department"], ["joining_date", "Joined"]];
+const LIMIT = 10;
 
 // Adds the token, and turns backend errors into a readable message
 async function request(path, options = {}) {
@@ -67,7 +69,7 @@ function AuthPage({ onLogin }) {
 
   return (
     <main className="auth">
-      <h1>People <span>Hub</span></h1>
+      <h1>People<span>Hub</span></h1>
       <form className="card" onSubmit={submit}>
         <h2>{isRegister ? "Create Account" : "User Login"}</h2>
         <div className="fields">
@@ -93,15 +95,29 @@ function Directory({ user, onLogout }) {
   const [employees, setEmployees] = useState([]);
   const [summary, setSummary] = useState({});
   const [filter, setFilter] = useState("");
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState({ by: "id", order: "asc" });
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const [form, setForm] = useState(EMPTY);
   const [editId, setEditId] = useState(null);
   const [error, setError] = useState("");
+  const latest = useRef(0);
+  const pages = Math.max(1, Math.ceil(total / LIMIT));
 
   async function load() {
+    const id = ++latest.current;
+    const query = new URLSearchParams({ sort_by: sort.by, order: sort.order, page, limit: LIMIT });
+    if (filter) query.set("department", filter);
+    if (search) query.set("search", search);
     try {
-      const query = filter ? `?department=${filter}` : "";
-      setEmployees(await request(`/employees${query}`));
-      setSummary(await request("/employees/summary"));
+      const data = await request(`/employees?${query}`);
+      const counts = await request("/employees/summary");
+      if (id !== latest.current) return; // a newer search has started
+      if (data.items.length === 0 && page > 1) return setPage(page - 1);
+      setEmployees(data.items);
+      setTotal(data.total);
+      setSummary(counts);
     } catch (e) {
       setError(e.message);
     }
@@ -109,9 +125,14 @@ function Directory({ user, onLogout }) {
 
   useEffect(() => {
     load();
-  }, [filter]);
+  }, [filter, search, sort, page]);
 
   const change = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+
+  function sortBy(column) {
+    setSort({ by: column, order: sort.by === column && sort.order === "asc" ? "desc" : "asc" });
+    setPage(1);
+  }
 
   function reset() {
     setForm(EMPTY);
@@ -159,7 +180,7 @@ function Directory({ user, onLogout }) {
         <button onClick={onLogout}>Logout</button>
       </div>
 
-      <h2>Employee <span>Dashboard</span></h2>
+      <h1>Employee <span>Dashboard</span></h1>
 
       <section className="stats">
         {DEPARTMENTS.map((d) => (
@@ -193,7 +214,8 @@ function Directory({ user, onLogout }) {
       <section className="card">
         <div className="head">
           <h2>Employees</h2>
-          <select aria-label="Filter by department" value={filter} onChange={(e) => setFilter(e.target.value)}>
+          <input aria-label="Search" placeholder="Search name or email" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
+          <select aria-label="Filter by department" value={filter} onChange={(e) => { setFilter(e.target.value); setPage(1); }}>
             <option value="">All departments</option>
             {DEPARTMENTS.map((d) => <option key={d}>{d}</option>)}
           </select>
@@ -201,7 +223,16 @@ function Directory({ user, onLogout }) {
         <div className="scroll">
           <table>
             <thead>
-              <tr><th>Name</th><th>Email</th><th>Department</th><th>Joined</th>{isAdmin && <th>Actions</th>}</tr>
+              <tr>
+                {COLUMNS.map(([key, label]) => (
+                  <th key={key}>
+                    <button className="sort" onClick={() => sortBy(key)}>
+                      {label} {sort.by === key ? (sort.order === "asc" ? "▲" : "▼") : "↕"}
+                    </button>
+                  </th>
+                ))}
+                {isAdmin && <th>Actions</th>}
+              </tr>
             </thead>
             <tbody>
               {employees.map((emp) => (
@@ -222,6 +253,11 @@ function Directory({ user, onLogout }) {
           </table>
         </div>
         {employees.length === 0 && <p>No employees to show.</p>}
+        <div className="pager">
+          <button disabled={page <= 1} onClick={() => setPage(page - 1)}>← Previous</button>
+          <span>Page {page} of {pages} ({total} employees)</span>
+          <button disabled={page >= pages} onClick={() => setPage(page + 1)}>Next →</button>
+        </div>
       </section>
     </main>
   );

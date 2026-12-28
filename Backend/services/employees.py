@@ -6,8 +6,9 @@ import schemas
 from repositories import employees as repo
 
 
-def list_employees(db: Session, department: str | None):
-    return repo.list_all(db, department)
+def list_employees(db: Session, department, search, sort_by, order, page, limit):
+    items, total = repo.list_all(db, department, search, sort_by, order, page, limit)
+    return {"items": items, "total": total, "page": page, "limit": limit}
 
 
 def summary(db: Session):
