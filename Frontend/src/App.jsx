@@ -67,9 +67,9 @@ function AuthPage({ onLogin }) {
 
   return (
     <main className="auth">
-      <h1>Employee <span>Directory</span></h1>
+      <h1>People <span>Hub</span></h1>
       <form className="card" onSubmit={submit}>
-        <h2>{isRegister ? "Register" : "Login"}</h2>
+        <h2>{isRegister ? "Create Account" : "User Login"}</h2>
         <div className="fields">
           {isRegister && (
             <label>Name<input name="name" value={form.name} onChange={change} required /></label>
@@ -159,7 +159,7 @@ function Directory({ user, onLogout }) {
         <button onClick={onLogout}>Logout</button>
       </div>
 
-      <h1>Manage your team, <span>all in one place.</span></h1>
+      <h2>Employee <span>Dashboard</span></h2>
 
       <section className="stats">
         {DEPARTMENTS.map((d) => (
