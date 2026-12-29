@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
+import Leaves from "./Leaves";
 
 const API = "http://127.0.0.1:8000";
 const DEPARTMENTS = ["HR", "IT", "Finance", "Sales"];
@@ -300,5 +301,6 @@ export default function App() {
 
   if (!token) return <AuthPage onLogin={login} />;
   if (!user) return <main><p>{error || "Loading..."}</p><button onClick={logout}>Back to login</button></main>;
-  return <Directory user={user} onLogout={serverLogout} />;
+    return <Leaves user={user} onLogout={serverLogout} request={request}
+    directory={<Directory user={user} onLogout={serverLogout} />} />;
 }
