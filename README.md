@@ -51,3 +51,27 @@ because the signature will not match and the backend rejects it.
 ### 5. After logout, does the old token still work? Why?
 Yes, it works until it expires. Logout only deletes the token in my browser.
 The server does not remember which tokens were logged out.
+
+## Task 4
+Backend is split into routes, services, repositories, models and schemas.
+Added search, sorting, pagination, server logout and leave requests.
+
+Run tests:
+    cd Backend
+    pip install pytest
+    python -m pytest
+
+### 1. Why do we separate routes, services and repositories?
+Routes handle the request, services hold the rules and repositories run the queries.
+Each part can be changed and fixed on its own.
+
+### 2. Why is pagination done in the database and not in React?
+Only the rows needed for one page are read and sent, so it stays fast with many records.
+
+### 3. How does the server know that a token was logged out?
+Every token has a unique jti saved in user_tokens. Logout marks it revoked,
+and each request checks that.
+
+### 4. Which rule was the hardest, and how did you solve it?
+Overlapping leave dates. A request is blocked if an old PENDING or APPROVED leave
+starts on or before the new end date and ends on or after the new start date.
