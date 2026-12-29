@@ -96,3 +96,13 @@ def test_cancel_other_users_leave():
     leave_id = apply(headers("user1")).json()["id"]
     response = client.put(f"/leaves/{leave_id}/cancel", headers=headers("user2"))
     assert response.status_code == 404
+
+def test_audit_log():
+    h = headers("admin1")
+    body = {"name": "A", "email": "a@test.com", "department": "IT", "joining_date": "2027-01-01"}
+    emp_id = client.post("/employees", headers=h, json=body).json()["id"]
+    client.put(f"/employees/{emp_id}", headers=h, json=body)
+    client.delete(f"/employees/{emp_id}", headers=h)
+    with TestSession() as db:
+        actions = [row.action for row in db.query(models.AuditLog).order_by(models.AuditLog.id)]
+    assert actions == ["CREATE", "UPDATE", "DELETE"]

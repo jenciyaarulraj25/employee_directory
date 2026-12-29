@@ -10,12 +10,11 @@ from services import employees as service
 
 router = APIRouter(prefix="/employees")
 logged_in = [Depends(auth.get_current_user)]
-admin_only = [Depends(auth.require_admin)]
 
 
-@router.post("", response_model=schemas.EmployeeOut, status_code=201, dependencies=admin_only)
-def add_employee(data: schemas.EmployeeCreate, db: Session = Depends(get_db)):
-    return service.add_employee(db, data)
+@router.post("", response_model=schemas.EmployeeOut, status_code=201)
+def add_employee(data: schemas.EmployeeCreate, user=Depends(auth.require_admin), db: Session = Depends(get_db)):
+    return service.add_employee(db, user, data)
 
 
 @router.get("", response_model=schemas.EmployeePage, dependencies=logged_in)
@@ -41,11 +40,12 @@ def get_employee(employee_id: int, db: Session = Depends(get_db)):
     return service.get_employee(db, employee_id)
 
 
-@router.put("/{employee_id}", response_model=schemas.EmployeeOut, dependencies=admin_only)
-def update_employee(employee_id: int, data: schemas.EmployeeCreate, db: Session = Depends(get_db)):
-    return service.update_employee(db, employee_id, data)
+@router.put("/{employee_id}", response_model=schemas.EmployeeOut)
+def update_employee(employee_id: int, data: schemas.EmployeeCreate,
+                    user=Depends(auth.require_admin), db: Session = Depends(get_db)):
+    return service.update_employee(db, user, employee_id, data)
 
 
-@router.delete("/{employee_id}", dependencies=admin_only)
-def delete_employee(employee_id: int, db: Session = Depends(get_db)):
-    return service.delete_employee(db, employee_id)
+@router.delete("/{employee_id}")
+def delete_employee(employee_id: int, user=Depends(auth.require_admin), db: Session = Depends(get_db)):
+    return service.delete_employee(db, user, employee_id)

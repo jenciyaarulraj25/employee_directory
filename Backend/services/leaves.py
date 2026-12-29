@@ -1,6 +1,7 @@
 from fastapi import HTTPException
 
 import models
+from repositories import audit
 from repositories import leaves as repo
 
 
@@ -9,10 +10,17 @@ def check_pending(leave):
         raise HTTPException(409, "Only a pending request can be changed")
 
 
+def save_and_log(db, leave, user, action):
+    leave = repo.save(db, leave)
+    audit.add(db, user.id, action, "leave_requests", leave.id)
+    return leave
+
+
 def apply(db, user, data):
     if repo.has_overlap(db, user.id, data.start_date, data.end_date):
         raise HTTPException(409, "Dates overlap with your existing leave")
-    return repo.save(db, models.LeaveRequest(user_id=user.id, **data.model_dump()))
+    leave = models.LeaveRequest(user_id=user.id, **data.model_dump())
+    return save_and_log(db, leave, user, "CREATE")
 
 
 def my_leaves(db, user):
@@ -32,7 +40,7 @@ def review(db, admin, leave_id, status):
     check_pending(leave)
     leave.status = status
     leave.reviewed_by = admin.id
-    return repo.save(db, leave)
+    return save_and_log(db, leave, admin, "UPDATE")
 
 
 def cancel(db, user, leave_id):
@@ -41,4 +49,4 @@ def cancel(db, user, leave_id):
         raise HTTPException(404, "Leave request not found")
     check_pending(leave)
     leave.status = "CANCELLED"
-    return repo.save(db, leave)
+    return save_and_log(db, leave, user, "UPDATE")
