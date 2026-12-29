@@ -1,5 +1,5 @@
 ﻿import { useEffect, useRef, useState } from "react";
-import Leaves from "./Leaves";
+import Leaves, { Hero, Icon, Stat } from "./Leaves";
 
 const API = "http://127.0.0.1:8000";
 const DEPARTMENTS = ["HR", "IT", "Finance", "Sales"];
@@ -70,9 +70,14 @@ function AuthPage({ onLogin }) {
 
   return (
     <main className="auth">
-      <h1>People<span>Hub</span></h1>
+      <section className="auth-side">
+        <span className="logo"><Icon name="people" /></span>
+        <h1>People<span>Hub</span></h1>
+        <p>Manage your team and leave requests in one place.</p>
+      </section>
       <form className="card" onSubmit={submit}>
-        <h2>{isRegister ? "Create Account" : "User Login"}</h2>
+        <h2>{isRegister ? "Create account" : "Welcome back"}</h2>
+        <p>{isRegister ? "Fill in your details to register." : "Log in to continue."}</p>
         <div className="fields">
           {isRegister && (
             <label>Name<input name="name" value={form.name} onChange={change} required /></label>
@@ -91,7 +96,7 @@ function AuthPage({ onLogin }) {
   );
 }
 
-function Directory({ user, onLogout }) {
+function Directory({ user }) {
   const isAdmin = user.role === "admin";
   const [employees, setEmployees] = useState([]);
   const [summary, setSummary] = useState({});
@@ -175,20 +180,12 @@ function Directory({ user, onLogout }) {
   }
 
   return (
-    <main>
-      <div className="topbar">
-        <span>{user.name} ({user.role})</span>
-        <button onClick={onLogout}>Logout</button>
-      </div>
-
-      <h1>Employee <span>Dashboard</span></h1>
+    <>
+      <Hero crumb="Employees" icon="people" title="Employee directory" text="View, search and manage your team." />
 
       <section className="stats">
-        {DEPARTMENTS.map((d) => (
-          <div key={d}>
-            <strong>{summary[d] || 0}</strong>
-            {d} employees
-          </div>
+        {DEPARTMENTS.map((d, i) => (
+          <Stat key={d} label={d} value={summary[d] || 0} note="Employees" icon="people" color={["orange", "green", "pink", "teal"][i]} />
         ))}
       </section>
 
@@ -260,7 +257,7 @@ function Directory({ user, onLogout }) {
           <button disabled={page >= pages} onClick={() => setPage(page + 1)}>Next →</button>
         </div>
       </section>
-    </main>
+    </>
   );
 }
 
@@ -301,6 +298,6 @@ export default function App() {
 
   if (!token) return <AuthPage onLogin={login} />;
   if (!user) return <main><p>{error || "Loading..."}</p><button onClick={logout}>Back to login</button></main>;
-    return <Leaves user={user} onLogout={serverLogout} request={request}
-    directory={<Directory user={user} onLogout={serverLogout} />} />;
+  return <Leaves user={user} onLogout={serverLogout} request={request}
+    directory={<Directory user={user} />} />;
 }
