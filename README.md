@@ -52,3 +52,24 @@ revoked, and every request checks it.
 ### 4. Which rule was the hardest to implement, and how did you solve it?
 Overlapping leave dates. A new request is blocked if a PENDING or APPROVED leave
 starts on or before the new end date and ends on or after the new start date.
+## Task 5: Redis cache and email job
+
+Install: `python -m pip install celery redis aiosmtpd`
+
+Add to `Backend/.env`:
+```
+REDIS_URL=redis://default:password@host:port
+SMTP_HOST=localhost
+SMTP_PORT=8025
+MAIL_FROM=noreply@peoplehub.test
+```
+Get the Redis URL from a free Redis Cloud database.
+
+Start the worker (inside `Backend`):
+```
+python -m celery -A tasks worker --pool=solo --loglevel=info
+```
+Start the mail server:
+```
+python -m aiosmtpd -n -l localhost:8025
+```

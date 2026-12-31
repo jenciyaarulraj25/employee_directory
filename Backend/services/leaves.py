@@ -1,8 +1,13 @@
+import logging
+
 from fastapi import HTTPException
 
 import models
 from repositories import audit
 from repositories import leaves as repo
+from tasks import send_leave_email
+
+logger = logging.getLogger("uvicorn.error")
 
 
 def check_pending(leave):
@@ -14,6 +19,14 @@ def save_and_log(db, leave, user, action):
     leave = repo.save(db, leave)
     audit.add(db, user.id, action, "leave_requests", leave.id)
     return leave
+
+
+def queue_email(leave):
+    args = [leave.user.email, leave.user.name, str(leave.start_date), str(leave.end_date), leave.status]
+    try:
+        send_leave_email.apply_async(args=args, retry=False)
+    except Exception:
+        logger.warning("Could not queue the email")
 
 
 def apply(db, user, data):
@@ -40,7 +53,9 @@ def review(db, admin, leave_id, status):
     check_pending(leave)
     leave.status = status
     leave.reviewed_by = admin.id
-    return save_and_log(db, leave, admin, "UPDATE")
+    leave = save_and_log(db, leave, admin, "UPDATE")
+    queue_email(leave)  # only after the database change is saved
+    return leave
 
 
 def cancel(db, user, leave_id):
