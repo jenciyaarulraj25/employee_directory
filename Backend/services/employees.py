@@ -1,13 +1,25 @@
 from fastapi import HTTPException
 
+import cache
 import models
+import schemas
 from repositories import audit
 from repositories import employees as repo
 
 
 def list_employees(db, department, search, sort_by, order, page, limit):
+    key = cache.make_key({"department": department, "search": search, "sort_by": sort_by,
+                          "order": order, "page": page, "limit": limit})
+    cached = cache.get(key)
+    if cached:
+        return cached
     items, total = repo.list_all(db, department, search, sort_by, order, page, limit)
-    return {"items": items, "total": total, "page": page, "limit": limit}
+    result = {
+        "items": [schemas.EmployeeOut.model_validate(e).model_dump(mode="json") for e in items],
+        "total": total, "page": page, "limit": limit,
+    }
+    cache.save(key, result)
+    return result
 
 
 def summary(db):
@@ -25,6 +37,7 @@ def add_employee(db, user, data):
     if repo.get_by_email(db, data.email):
         raise HTTPException(409, "Email already exists")
     employee = repo.add(db, models.Employee(**data.model_dump()))
+    cache.clear()
     audit.add(db, user.id, "CREATE", "employees", employee.id)
     return employee
 
@@ -37,11 +50,13 @@ def update_employee(db, user, employee_id, data):
     for key, value in data.model_dump().items():
         setattr(employee, key, value)
     repo.save(db, employee)
+    cache.clear()
     audit.add(db, user.id, "UPDATE", "employees", employee_id)
     return employee
 
 
 def delete_employee(db, user, employee_id):
     repo.delete(db, get_employee(db, employee_id))
+    cache.clear()
     audit.add(db, user.id, "DELETE", "employees", employee_id)
     return {"message": "Employee deleted"}
