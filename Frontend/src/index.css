@@ -97,3 +97,12 @@ td button { padding: 6px 12px; }
   .auth { grid-template-columns: 1fr; align-content: start; }
   .auth-side { padding: 28px; }
 }
+/* dark mode: only inside the app, not on the login page */
+.me button + button { margin-left: 0; }
+.shell.dark { --ink: #f5f5f4; --muted: #a8a29e; --line: #33302c; --bg: #171614; background: var(--bg); color: var(--ink); color-scheme: dark; }
+.shell.dark main :where(input, select, button:not(.primary, .active, .sort)) { background: #262421; }
+.shell.dark .card { background: #1f1e1b; }
+.shell.dark .hero { background: radial-gradient(circle at 100% 0%, #14532d, transparent 45%), #1f1e1b; }
+.shell.dark .stat { background: radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--solid) 30%, transparent), transparent 60%), #1f1e1b; }
+.shell.dark .pill:not(.active) span { background: #3a3733; }
+.shell.dark .error { background: #3f1d24; color: #fda4af; border-color: #9f1239; }

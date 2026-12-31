@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 
 const PATHS = {
   people: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8",
@@ -171,7 +171,7 @@ function LeaveList({ request, user, approve }) {
 }
 
 export default function Leaves({ user, onLogout, request, directory }) {
-  const [tab, setTab] = useState("Employees");
+  const [tab, setTab] = useState("Employees"); const [dark, setDark] = useState(() => localStorage.getItem("theme") === "dark"); const toggleTheme = () => { localStorage.setItem("theme", dark ? "light" : "dark"); setDark(!dark); };
   const tabs = [["Employees", "people"], ["Apply leave", "plus"], ["My leaves", "calendar"]];
   if (user.role === "admin") tabs.push(["Approvals", "check"]);
 
@@ -180,7 +180,7 @@ export default function Leaves({ user, onLogout, request, directory }) {
   );
 
   return (
-    <div className="shell">
+    <div className={dark ? "shell dark" : "shell"}>
       <aside className="sidebar">
         <div className="brand">
           <span className="logo"><Icon name="people" /></span>
@@ -196,7 +196,7 @@ export default function Leaves({ user, onLogout, request, directory }) {
         <div className="me">
           <span className="avatar">{user.name.slice(0, 2).toUpperCase()}</span>
           <div><strong>{user.name}</strong><small>{user.role === "admin" ? "Admin" : "User"}</small></div>
-          <button aria-label="Logout" title="Logout" onClick={onLogout}><Icon name="logout" /></button>
+          <button aria-label="Toggle theme" title="Toggle theme" onClick={toggleTheme}>{dark ? "\u2600\uFE0F" : "\uD83C\uDF19"}</button><button aria-label="Logout" title="Logout" onClick={onLogout}><Icon name="logout" /></button>
         </div>
       </aside>
 
