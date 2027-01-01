@@ -4,11 +4,12 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 import auth
+import cache
 import models
 from database import Base, get_db
 from main import app
+from services import leaves as leave_service
 
-# separate database only for tests
 engine = create_engine("sqlite:///./test.db", connect_args={"check_same_thread": False})
 TestSession = sessionmaker(bind=engine)
 
@@ -23,6 +24,39 @@ def override_get_db():
 
 app.dependency_overrides[get_db] = override_get_db
 client = TestClient(app)
+
+
+class FakeRedis:
+    def __init__(self):
+        self.data = {}
+
+    def get(self, key):
+        return self.data.get(key)
+
+    def setex(self, key, ttl, value):
+        self.data[key] = value
+
+    def scan_iter(self, pattern):
+        return [k for k in self.data if k.startswith(pattern[:-1])]
+
+    def delete(self, key):
+        self.data.pop(key, None)
+
+
+class FakeTask:
+    def __init__(self):
+        self.sent = []
+
+    def apply_async(self, args, **options):
+        self.sent.append(args)
+
+
+@pytest.fixture(autouse=True)
+def email_task(monkeypatch):
+    task = FakeTask()
+    monkeypatch.setattr(cache, "client", FakeRedis())
+    monkeypatch.setattr(leave_service, "send_leave_email", task)
+    return task
 
 
 @pytest.fixture(autouse=True)
@@ -46,8 +80,11 @@ def headers(name):
 
 
 def apply(h, start="2027-01-10", end="2027-01-12"):
-    body = {"start_date": start, "end_date": end, "reason": "Trip"}
-    return client.post("/leaves", headers=h, json=body)
+    return client.post("/leaves", headers=h, json={"start_date": start, "end_date": end, "reason": "Trip"})
+
+
+def employee(name):
+    return {"name": name, "email": f"{name.lower()}@test.com", "department": "IT", "joining_date": "2027-01-01"}
 
 
 def test_login_success():
@@ -69,8 +106,7 @@ def test_logout_revokes_token():
 
 
 def test_user_cannot_add_employee():
-    body = {"name": "A", "email": "a@test.com", "department": "IT", "joining_date": "2027-01-01"}
-    assert client.post("/employees", headers=headers("user1"), json=body).status_code == 403
+    assert client.post("/employees", headers=headers("user1"), json=employee("A")).status_code == 403
 
 
 def test_end_before_start():
@@ -94,14 +130,13 @@ def test_admin_review_rules():
 
 def test_cancel_other_users_leave():
     leave_id = apply(headers("user1")).json()["id"]
-    response = client.put(f"/leaves/{leave_id}/cancel", headers=headers("user2"))
-    assert response.status_code == 404
+    assert client.put(f"/leaves/{leave_id}/cancel", headers=headers("user2")).status_code == 404
+
 
 def test_audit_log():
     h = headers("admin1")
-    body = {"name": "A", "email": "a@test.com", "department": "IT", "joining_date": "2027-01-01"}
-    emp_id = client.post("/employees", headers=h, json=body).json()["id"]
-    client.put(f"/employees/{emp_id}", headers=h, json=body)
+    emp_id = client.post("/employees", headers=h, json=employee("A")).json()["id"]
+    client.put(f"/employees/{emp_id}", headers=h, json=employee("B"))
     client.delete(f"/employees/{emp_id}", headers=h)
     with TestSession() as db:
         actions = [row.action for row in db.query(models.AuditLog).order_by(models.AuditLog.id)]
