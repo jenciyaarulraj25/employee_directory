@@ -40,20 +40,17 @@ def get_by_id(db: Session, employee_id: int):
 def get_by_email(db, email):
     return db.query(models.Employee).filter(func.lower(models.Employee.email) == email.lower()).first()
 
-
-def add(db: Session, employee: models.Employee):
+def add(db, employee):
     db.add(employee)
-    db.commit()
-    db.refresh(employee)
+    db.flush()
     return employee
 
 
-def save(db: Session, employee: models.Employee):
-    db.commit()
-    db.refresh(employee)
+def save(db, employee):
+    db.flush()
     return employee
 
 
-def delete(db: Session, employee: models.Employee):
+def delete(db, employee):
     db.delete(employee)
-    db.commit()
+    db.flush()

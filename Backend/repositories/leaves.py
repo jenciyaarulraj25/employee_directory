@@ -25,6 +25,6 @@ def has_overlap(db, user_id, start, end):
 
 def save(db, leave):
     db.add(leave)
-    db.commit()
+    db.flush()
     db.refresh(leave)
     return leave

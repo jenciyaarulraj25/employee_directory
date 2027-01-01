@@ -1,3 +1,4 @@
+
 from fastapi import HTTPException
 
 import cache
@@ -37,8 +38,8 @@ def add_employee(db, user, data):
     if repo.get_by_email(db, data.email):
         raise HTTPException(409, "Email already exists")
     employee = repo.add(db, models.Employee(**data.model_dump()))
-    cache.clear()
     audit.add(db, user.id, "CREATE", "employees", employee.id)
+    cache.clear()
     return employee
 
 
@@ -50,13 +51,13 @@ def update_employee(db, user, employee_id, data):
     for key, value in data.model_dump().items():
         setattr(employee, key, value)
     repo.save(db, employee)
-    cache.clear()
     audit.add(db, user.id, "UPDATE", "employees", employee_id)
+    cache.clear()
     return employee
 
 
 def delete_employee(db, user, employee_id):
     repo.delete(db, get_employee(db, employee_id))
-    cache.clear()
     audit.add(db, user.id, "DELETE", "employees", employee_id)
+    cache.clear()
     return {"message": "Employee deleted"}
