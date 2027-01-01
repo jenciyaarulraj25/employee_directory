@@ -1,17 +1,17 @@
-from sqlalchemy.orm import Session
+from sqlalchemy import func
 
 import models
 
 
-def get_by_id(db: Session, user_id: int):
+def get_by_id(db, user_id):
     return db.get(models.User, user_id)
 
 
-def get_by_email(db: Session, email: str):
-    return db.query(models.User).filter(models.User.email == email).first()
+def get_by_email(db, email):
+    return db.query(models.User).filter(func.lower(models.User.email) == email.lower()).first()
 
 
-def add(db: Session, user: models.User):
+def add(db, user):
     db.add(user)
     db.commit()
     db.refresh(user)

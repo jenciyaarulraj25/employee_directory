@@ -37,9 +37,8 @@ def count_by_department(db: Session):
 def get_by_id(db: Session, employee_id: int):
     return db.get(models.Employee, employee_id)
 
-
-def get_by_email(db: Session, email: str):
-    return db.query(models.Employee).filter(models.Employee.email == email).first()
+def get_by_email(db, email):
+    return db.query(models.Employee).filter(func.lower(models.Employee.email) == email.lower()).first()
 
 
 def add(db: Session, employee: models.Employee):
