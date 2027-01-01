@@ -73,3 +73,4 @@ Start the mail server:
 ```
 python -m aiosmtpd -n -l localhost:8025
 ```
+Install all packages: `pip install -r requirements.txt`
