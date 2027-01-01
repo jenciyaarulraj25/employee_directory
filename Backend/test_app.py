@@ -141,3 +141,59 @@ def test_audit_log():
     with TestSession() as db:
         actions = [row.action for row in db.query(models.AuditLog).order_by(models.AuditLog.id)]
     assert actions == ["CREATE", "UPDATE", "DELETE"]
+
+
+
+def names(h, query=""):
+    return [e["name"] for e in client.get(f"/employees{query}", headers=h).json()["items"]]
+
+
+def test_search_sort_pagination():
+    h = headers("admin1")
+    for name in ["Anu", "Bala", "Charan"]:
+        client.post("/employees", headers=h, json=employee(name))
+    assert names(h, "?search=cha") == ["Charan"]
+    assert names(h, "?sort_by=name&order=desc&limit=2") == ["Charan", "Bala"]
+    assert names(h, "?sort_by=name&order=desc&limit=2&page=2") == ["Anu"]
+
+
+def test_cache_hit_and_clear_after_edit():
+    h = headers("admin1")
+    emp_id = client.post("/employees", headers=h, json=employee("Anu")).json()["id"]
+    assert names(h) == ["Anu"]
+    with TestSession() as db:  # change the database behind the cache
+        db.get(models.Employee, emp_id).name = "Hidden"
+        db.commit()
+    assert names(h) == ["Anu"]  # cache hit
+    client.put(f"/employees/{emp_id}", headers=h, json=employee("Bala"))
+    assert names(h) == ["Bala"]  # cache was cleared
+
+
+def test_email_queued_on_approve_and_reject(email_task):
+    user = headers("user1")
+    first = apply(user).json()["id"]
+    second = apply(user, "2027-02-10", "2027-02-12").json()["id"]
+    admin = headers("admin1")
+    client.put(f"/leaves/{first}/approve", headers=admin)
+    client.put(f"/leaves/{second}/reject", headers=admin)
+    assert [args[4] for args in email_task.sent] == ["APPROVED", "REJECTED"]
+
+
+def test_email_ignores_case():
+    body = {"name": "New", "email": "New@test.com", "password": "password123"}
+    assert client.post("/auth/register", json=body).status_code == 201
+    body["email"] = "new@test.com"
+    assert client.post("/auth/register", json=body).status_code == 409
+    assert login("NEW").status_code == 200
+
+
+def test_change_is_undone_if_audit_fails(monkeypatch):
+    def broken(*args):
+        raise RuntimeError("audit failed")
+
+    h = headers("admin1")
+    monkeypatch.setattr("repositories.audit.add", broken)
+    with pytest.raises(RuntimeError):
+        client.post("/employees", headers=h, json=employee("A"))
+    with TestSession() as db:
+        assert db.query(models.Employee).count() == 0
