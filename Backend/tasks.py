@@ -9,7 +9,9 @@ load_dotenv()
 
 celery_app = Celery("tasks", broker=os.environ["REDIS_URL"])
 celery_app.conf.task_ignore_result = True
-celery_app.conf.broker_transport_options = {"socket_connect_timeout": 2, "socket_timeout": 5}
+celery_app.conf.task_publish_retry = False
+celery_app.conf.broker_connection_timeout = 1
+celery_app.conf.broker_transport_options = {"socket_connect_timeout": 1, "socket_timeout": 5}
 
 
 @celery_app.task(bind=True, max_retries=3)
